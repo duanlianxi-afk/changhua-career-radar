@@ -34,8 +34,8 @@ AREA = ('彰化縣', '彰化市', '彰化鄉', '彰化縣政府', '伸港鄉', '
 ALIASES = {
   'title': ['職稱','徵才職稱','職務名稱','職缺名稱','JOB_NAME','JOB_TITLE','TITLE','NAME'],
   'employer': ['徵才機關','機關名稱','用人機關','機關','ORG_NAME','AGENCY','AGENCY_NAME'],
-  'location': ['工作地點','工作地址','工作區域','工作縣市','LOCATION','WORK_LOCATION','WORK_ADDRESS'],
-  'deadline': ['有效期間','報名期限','截止日期','有效期限','END_DATE','JOB_DATE','DATES'],
+  'location': ['工作地點','工作地址','工作區域','工作縣市','LOCATION','WORK_LOCATION','WORK_ADDRESS','WORK_PLACE','WORKPLACE','AREA'],
+  'deadline': ['有效期間','報名期限','截止日期','截止日','報名截止日','有效期限','END_DATE','JOB_END','JOB_DATE','DATES'],
   'requirements': ['資格條件','資格','應徵資格','REQUIREMENTS','JOB_QUALIFICATION'],
   'duties': ['工作項目','工作內容','職務內容','DUTIES','JOB_CONTENT'],
   'url': ['網址','職缺網址','詳細網址','公告網址','URL','LINK','JOB_URL'],
@@ -52,13 +52,27 @@ def text_field(rec, names):
     return ''
 
 def normalize_date(s):
-    # supports YYYY-MM-DD, YYYY/MM/DD, ROC YYY/MM/DD. For date ranges use last date.
-    dates = re.findall(r'(\d{2,4})[/-](\d{1,2})[/-](\d{1,2})', s or '')
-    if not dates: return ''
-    y,m,d = dates[-1]
-    year = int(y) + (1911 if int(y) < 1911 else 0)
-    try: return date(year,int(m),int(d)).isoformat()
-    except ValueError: return ''
+    """Convert last date in DGPA interval to ISO, including ROC compact formats.
+
+    A missing or ambiguous date deliberately remains empty so an unverified job
+    cannot be advertised as currently open.
+    """
+    if not s:
+        return ''
+    s = str(s).translate(str.maketrans('０１２３４５６７８９／－．', '0123456789/-.'))
+    # 115/12/22, 115.12.22, 115年12月22日, 2026-12-22
+    hits = re.findall(r'(?<!\d)(\d{2,4})\s*(?:[/.-]|年)\s*(\d{1,2})\s*(?:[/.-]|月)\s*(\d{1,2})\s*日?(?!\d)', s)
+    # Some DGPA formats use 7-digit ROC dates like 1151222 (or YYYYMMDD).
+    if not hits:
+        chunks = re.findall(r'(?<!\d)(?:\d{7}|\d{8})(?!\d)', s)
+        hits = [(x[:-4], x[-4:-2], x[-2:]) for x in chunks]
+    parsed = []
+    for y,m,d in hits:
+        year=int(y)
+        if year < 1911: year += 1911
+        try: parsed.append(date(year,int(m),int(d)))
+        except ValueError: continue
+    return max(parsed).isoformat() if parsed else ''
 
 def records_from_xml(raw: bytes):
     if len(raw)>22_000_000: raise ValueError('Feed exceeds 22 MB')
@@ -76,48 +90,89 @@ def records_from_xml(raw: bytes):
             yield rec
 
 def locate(place):
-    if '烏日' in place: return '臺中市', '烏日區'
-    if not any(x in place for x in AREA) or ('臺中' in place and '烏日' not in place): return None
+    """Only accept locations clearly in Changhua County or Wuri District."""
+    place = place or ''
+    if '烏日區' in place or ('烏日' in place and '臺中' in place):
+        return '臺中市','烏日區'
+    # Do not import arbitrary Taichung postings: only Wuri District is in scope.
+    if ('臺中' in place or '台中' in place) and '彰化' not in place:
+        return None
+    if not any(x in place for x in AREA): return None
     for city in AREA:
-        if city in ('彰化縣','彰化鄉','彰化縣政府'): continue
+        if city in ('彰化縣','彰化鄉','彰化縣政府','烏日區'): continue
         if city in place: return '彰化縣',city
     return '彰化縣','彰化縣（詳細地點待核對）'
 
-def parse_feed(raw):
-    jobs=[]
-    seen=set()
+def analyze_feed(raw, today=None):
+    """Return candidates and transparent stage-by-stage diagnostics.
+
+    Do not publish unchecked jobs. Count rejected jobs without exposing personal
+    or employer-contact data in the public status file.
+    """
+    today = today or datetime.now(TZ).date()
+    counts={'recordsRecognized':0,'locationConfirmed':0,'deadlineParsed':0,
+            'openAtCheck':0,'excludedSpecialEd':0,'missingLocation':0,
+            'missingOrInvalidDeadline':0,'expired':0,'duplicates':0}
+    samples=[];fields={};jobs=[];seen=set()
     for rec in records_from_xml(raw):
+        counts['recordsRecognized']+=1
+        for k in rec:
+            fields[k.rsplit('}',1)[-1]] = fields.get(k.rsplit('}',1)[-1],0)+1
         title=text_field(rec,ALIASES['title'])
         employer=text_field(rec,ALIASES['employer'])
-        place=text_field(rec,ALIASES['location']) or text_field(rec,['工作地址'])
-        place_result=locate(place)
-        if not place_result: continue
-        if any(w in title for w in EXCLUDED): continue
-        until=normalize_date(text_field(rec,ALIASES['deadline']))
-        if not until or until < date.today().isoformat(): continue
-        url=text_field(rec,ALIASES['url'])
-        p=urlparse(url)
-        # Source metadata lacks a guaranteed direct announcement URL. If missing,
-        # use the official *search page*, prominently mark this is not the listing.
-        has_direct_url=(p.scheme=='https' and bool(p.netloc) and
-                        not p.netloc.lower().endswith(('example.com','google.com')))
-        if not has_direct_url: url=OFFICIAL_SEARCH
-        ident='dgpa-'+hashlib.sha256((employer+'|'+title+'|'+until+'|'+place).encode()).hexdigest()[:18]
-        if ident in seen: continue
+        where=text_field(rec, ['工作地點','工作縣市','工作區域','LOCATION','WORK_LOCATION','WORK_PLACE','WORKPLACE','AREA'])
+        address=text_field(rec,['工作地址','WORK_ADDRESS'])
+        period=text_field(rec,ALIASES['deadline'])
+        # Test location *and* address; first can be code or generic county.
+        p1=locate(address)
+        p2=locate(where)
+        result=p1 or p2
+        if len(samples)<3:
+            # Only public district/date evidence, no phone, email, or full address.
+            samples.append({'locationText':where[:55], 'addressHasChanghua':('彰化' in address),
+               'addressHasWuri':('烏日' in address), 'deadlineText':period[:65],
+               'deadlineParsed':normalize_date(period)})
+        if not result:
+            counts['missingLocation']+=1
+            continue
+        counts['locationConfirmed']+=1
+        until=normalize_date(period)
+        if not until:
+            counts['missingOrInvalidDeadline']+=1
+            continue
+        counts['deadlineParsed']+=1
+        if until<today.isoformat():
+            counts['expired']+=1
+            continue
+        counts['openAtCheck']+=1
+        if any(w in title for w in EXCLUDED):
+            counts['excludedSpecialEd']+=1
+            continue
+        url=text_field(rec,ALIASES['url']);p=urlparse(url)
+        direct=(p.scheme=='https' and bool(p.netloc) and
+                not p.netloc.lower().endswith(('example.com','google.com')))
+        if not direct: url=OFFICIAL_SEARCH
+        ident='dgpa-'+hashlib.sha256((employer+'|'+title+'|'+until+'|'+where+'|'+address).encode()).hexdigest()[:18]
+        if ident in seen:
+            counts['duplicates']+=1
+            continue
         seen.add(ident)
-        region,city=place_result
+        region,city=result
         job={
           'id':ident,'title':title[:130], 'employer':employer[:130],
           'city':city,'region':region,'sector':'公部門','category':'事求人／公部門',
           'salary':'依官方公告', 'published':'', 'deadline':until,
           'url':url, 'source':'行政院人事行政總處事求人開放資料',
-          'verification':('官方開放資料自動整理；資格尚待核實' if has_direct_url else '官方開放資料自動整理；非單筆公告連結，請至事求人搜尋職稱並核實資格'),
-          'summary':(('請到事求人以機關與職稱搜尋原始公告。' if not has_direct_url else '') + text_field(rec,ALIASES['duties']))[:400],
+          'verification':('官方開放資料自動整理；資格尚待核實' if direct else '官方開放資料自動整理；非單筆公告連結，請至事求人搜尋職稱並核實資格'),
+          'summary':(('請到事求人以機關與職稱搜尋原始公告。' if not direct else '')+text_field(rec,ALIASES['duties']))[:400],
           'requirements':text_field(rec,ALIASES['requirements'])[:1200],
-          'schedule':'以原公告為準', 'contract':'以原公告為準',
+          'schedule':'以原公告為準','contract':'以原公告為準',
         }
         jobs.append(job)
-    return jobs
+    return jobs,counts,samples,sorted(fields,key=fields.get,reverse=True)[:22]
+
+def parse_feed(raw):
+    return analyze_feed(raw)[0]
 
 def load_curated():
     obj=json.loads(CURATED.read_text(encoding='utf-8'))
@@ -134,6 +189,7 @@ def run(now=None,disable_feed=False):
     today=(now or datetime.now(TZ)).date().isoformat()
     curated,base=load_curated()
     feed_jobs=[];feed_status='官方來源暫時無法匯入';notes=[]
+    diag={};field_names=[];sample_values=[]
     if disable_feed:
         feed_status='測試模式：未連接外部資料'
     else:
@@ -145,9 +201,9 @@ def run(now=None,disable_feed=False):
                     if len(raw)>22_000_000: raise ValueError('Data too large')
                 found=list(records_from_xml(raw))
                 if not found: raise ValueError('No recognizable records; format may have changed')
-                feed_jobs=parse_feed(raw)
+                feed_jobs,diag,sample_values,field_names=analyze_feed(raw, datetime.fromisoformat(today).date())
                 feed_status='已取得官方開放資料' if feed_jobs else '已取得官方資料，無可安全匯入項目'
-                notes.append(f'{link}: records={len(found)}, imported={len(feed_jobs)}')
+                notes.append(f'{link}: records={len(found)}, area={diag.get("locationConfirmed",0)}, dated={diag.get("deadlineParsed",0)}, matched={len(feed_jobs)}')
                 break
             except Exception as e:
                 notes.append(f'{link}: {type(e).__name__} {str(e)[:180]}')
@@ -170,8 +226,8 @@ def run(now=None,disable_feed=False):
     if feed_jobs:
         merged['updatedAt']=today
     OUTPUT.write_text(json.dumps(merged,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    STATUS.write_text(json.dumps({'lastChecked':today,'feedStatus':feed_status,'newImported':newly_added, 'feedMatched':len(feed_jobs), 'totalJobs':len(base), 'note':'\n'.join(notes)[:1100] or '未查核外部來源'},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    print(feed_status, 'jobs:',len(base),'imported:',newly_added)
+    STATUS.write_text(json.dumps({'lastChecked':today,'feedStatus':feed_status,'newImported':newly_added, 'feedMatched':len(feed_jobs), 'totalJobs':len(base), 'diagnostics':diag, 'sampleFormats':sample_values, 'seenFieldNames':field_names, 'note':'\n'.join(notes)[:1100] or '未查核外部來源'},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(feed_status, 'jobs:',len(base),'imported:',newly_added,'diagnostics:',diag)
 
 if __name__=='__main__':
     run(disable_feed='--offline' in sys.argv)
