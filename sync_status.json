@@ -3,42 +3,43 @@
   "feedStatus": "已取得官方開放資料",
   "newImported": 0,
   "feedMatched": 34,
-  "provisionalUndated": 35,
+  "provisionalUndated": 0,
   "totalJobs": 40,
   "diagnostics": {
     "recordsRecognized": 1676,
     "locationConfirmed": 35,
-    "deadlineParsed": 0,
-    "openAtCheck": 0,
+    "dateToPresent": 35,
+    "deadlineParsed": 35,
+    "openAtCheck": 35,
     "excludedSpecialEd": 0,
     "missingLocation": 1641,
-    "missingOrInvalidDeadline": 35,
+    "missingOrInvalidDeadline": 0,
     "expired": 0,
     "duplicates": 1,
-    "provisionalUndated": 35,
-    "withConfirmedDeadline": 0
+    "provisionalUndated": 0,
+    "withConfirmedDeadline": 35
   },
   "sampleFormats": [
     {
       "locationText": "",
       "addressHasChanghua": false,
       "addressHasWuri": false,
-      "deadlineText": "",
-      "deadlineParsed": ""
+      "deadlineText": "1151231",
+      "deadlineParsed": "2026-12-31"
     },
     {
       "locationText": "",
       "addressHasChanghua": false,
       "addressHasWuri": false,
-      "deadlineText": "",
-      "deadlineParsed": ""
+      "deadlineText": "9991231",
+      "deadlineParsed": "2910-12-31"
     },
     {
       "locationText": "",
       "addressHasChanghua": false,
       "addressHasWuri": false,
-      "deadlineText": "",
-      "deadlineParsed": ""
+      "deadlineText": "9991231",
+      "deadlineParsed": "2910-12-31"
     }
   ],
   "seenFieldNames": [
@@ -65,5 +66,5 @@
     "WORK_QUALITY",
     "WORK_ITEM"
   ],
-  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1676, area=35, dated=0, matched=34"
+  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1676, area=35, dated=35, matched=34"
 }
