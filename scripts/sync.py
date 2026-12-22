@@ -35,7 +35,7 @@ ALIASES = {
   'title': ['職稱','徵才職稱','職務名稱','職缺名稱','JOB_NAME','JOB_TITLE','TITLE','NAME'],
   'employer': ['徵才機關','機關名稱','用人機關','機關','ORG_NAME','AGENCY','AGENCY_NAME'],
   'location': ['工作地點','工作地址','工作區域','工作縣市','LOCATION','WORK_LOCATION','WORK_ADDRESS','WORK_PLACE','WORKPLACE','AREA'],
-  'deadline': ['有效期間','報名期限','截止日期','截止日','報名截止日','有效期限','END_DATE','JOB_END','JOB_DATE','DATES'],
+  'deadline': ['有效期間','有效起迄日期','有效起迄日','徵才有效期間','公告期間','報名期間','報名期限','報名截止時間','報名截止日期','截止日期','截止日','報名截止日','應徵截止日','應徵截止日期','受理截止日','有效期限','有效迄日','截止時間','期限','END_DATE','ENDDATE','JOB_END','JOB_DATE','DATES','VALID_PERIOD','VALIDUNTIL','APPLYENDDATE'],
   'requirements': ['資格條件','資格','應徵資格','REQUIREMENTS','JOB_QUALIFICATION'],
   'duties': ['工作項目','工作內容','職務內容','DUTIES','JOB_CONTENT'],
   'url': ['網址','職缺網址','詳細網址','公告網址','URL','LINK','JOB_URL'],
@@ -51,6 +51,28 @@ def text_field(rec, names):
         if key(k) in target and v: return v.strip()
     return ''
 
+def find_deadline_period(rec):
+    """Return the most credible end/validity field, not arbitrary dates in duties.
+
+    DGPA deployments have used multiple field labels; prefer a known period or
+    explicit deadline. Unknown fields do not silently become published dates.
+    """
+    exact = text_field(rec, ALIASES['deadline'])
+    if exact:
+        return exact
+    candidates=[]
+    for field,value in rec.items():
+        label=key(field)
+        if not value:
+            continue
+        if any(word in label for word in ('截止','期限','有效期間','有效起迄','公告期間','報名期間','收件迄','徵才迄','應徵迄','效期','有效迄','VALIDPERIOD','VALIDUNTIL','APPLYEND','DATEEND','ENDDATE')):
+            candidates.append(value.strip())
+    # For split date fields, prefer dates ending an application interval.
+    dated=[x for x in candidates if normalize_date(x)]
+    if dated:
+        return max(dated,key=normalize_date)
+    return candidates[0] if candidates else ''
+
 def normalize_date(s):
     """Convert last date in DGPA interval to ISO, including ROC compact formats.
 
@@ -59,7 +81,7 @@ def normalize_date(s):
     """
     if not s:
         return ''
-    s = str(s).translate(str.maketrans('０１２３４５６７８９／－．', '0123456789/-.'))
+    s = str(s).translate(str.maketrans('０１２３４５６７８９／－．～', '0123456789/-.~'))
     # 115/12/22, 115.12.22, 115年12月22日, 2026-12-22
     hits = re.findall(r'(?<!\d)(\d{2,4})\s*(?:[/.-]|年)\s*(\d{1,2})\s*(?:[/.-]|月)\s*(\d{1,2})\s*日?(?!\d)', s)
     # Some DGPA formats use 7-digit ROC dates like 1151222 (or YYYYMMDD).
@@ -72,6 +94,16 @@ def normalize_date(s):
         if year < 1911: year += 1911
         try: parsed.append(date(year,int(m),int(d)))
         except ValueError: continue
+    # If interval end is month/day without a year, use the year of the last full date.
+    # e.g. 115/12/22 ~ 12/31 (do not guess across new year).
+    if parsed and len(parsed)==1 and re.search(r'[~至到]', s):
+        shorts=re.findall(r'(?<!\d)(\d{1,2})\s*[/.-]\s*(\d{1,2})(?!\d)', s)
+        if len(shorts)>1:
+            month,day=map(int,shorts[-1]); start=parsed[0]
+            try:
+                end=date(start.year,month,day)
+                if end>=start: parsed.append(end)
+            except ValueError: pass
     return max(parsed).isoformat() if parsed else ''
 
 def records_from_xml(raw: bytes):
@@ -112,7 +144,8 @@ def analyze_feed(raw, today=None):
     today = today or datetime.now(TZ).date()
     counts={'recordsRecognized':0,'locationConfirmed':0,'deadlineParsed':0,
             'openAtCheck':0,'excludedSpecialEd':0,'missingLocation':0,
-            'missingOrInvalidDeadline':0,'expired':0,'duplicates':0}
+            'missingOrInvalidDeadline':0,'expired':0,'duplicates':0,
+            'provisionalUndated':0,'withConfirmedDeadline':0}
     samples=[];fields={};jobs=[];seen=set()
     for rec in records_from_xml(raw):
         counts['recordsRecognized']+=1
@@ -122,7 +155,7 @@ def analyze_feed(raw, today=None):
         employer=text_field(rec,ALIASES['employer'])
         where=text_field(rec, ['工作地點','工作縣市','工作區域','LOCATION','WORK_LOCATION','WORK_PLACE','WORKPLACE','AREA'])
         address=text_field(rec,['工作地址','WORK_ADDRESS'])
-        period=text_field(rec,ALIASES['deadline'])
+        period=find_deadline_period(rec)
         # Test location *and* address; first can be code or generic county.
         p1=locate(address)
         p2=locate(where)
@@ -139,12 +172,17 @@ def analyze_feed(raw, today=None):
         until=normalize_date(period)
         if not until:
             counts['missingOrInvalidDeadline']+=1
-            continue
-        counts['deadlineParsed']+=1
-        if until<today.isoformat():
-            counts['expired']+=1
-            continue
-        counts['openAtCheck']+=1
+            # The DGPA 'today' XML is a current-validity listing, but without
+            # an end date we may NOT assert a job is accepting applications.
+            # Show a clearly provisional entry for follow-up checking only.
+            counts['provisionalUndated']+=1
+        else:
+            counts['deadlineParsed']+=1
+            if until<today.isoformat():
+                counts['expired']+=1
+                continue
+            counts['openAtCheck']+=1
+            counts['withConfirmedDeadline']+=1
         if any(w in title for w in EXCLUDED):
             counts['excludedSpecialEd']+=1
             continue
@@ -152,7 +190,7 @@ def analyze_feed(raw, today=None):
         direct=(p.scheme=='https' and bool(p.netloc) and
                 not p.netloc.lower().endswith(('example.com','google.com')))
         if not direct: url=OFFICIAL_SEARCH
-        ident='dgpa-'+hashlib.sha256((employer+'|'+title+'|'+until+'|'+where+'|'+address).encode()).hexdigest()[:18]
+        ident='dgpa-'+hashlib.sha256((employer+'|'+title+'|'+where+'|'+address).encode()).hexdigest()[:18]
         if ident in seen:
             counts['duplicates']+=1
             continue
@@ -163,7 +201,11 @@ def analyze_feed(raw, today=None):
           'city':city,'region':region,'sector':'公部門','category':'事求人／公部門',
           'salary':'依官方公告', 'published':'', 'deadline':until,
           'url':url, 'source':'行政院人事行政總處事求人開放資料',
-          'verification':('官方開放資料自動整理；資格尚待核實' if direct else '官方開放資料自動整理；非單筆公告連結，請至事求人搜尋職稱並核實資格'),
+          'lastSeen':today.isoformat(),
+          'status':('待核實：未取得截止日期' if not until else '開放資料收錄：資格待確認'),
+          'verification':('官方當日有效名單收錄，但截止日未核實；請至事求人查詢；非單筆公告連結'
+                          if not until else ('官方開放資料自動整理；資格尚待核實' if direct
+                          else '官方開放資料自動整理；非單筆公告連結，請至事求人搜尋職稱並核實資格')),
           'summary':(('請到事求人以機關與職稱搜尋原始公告。' if not direct else '')+text_field(rec,ALIASES['duties']))[:400],
           'requirements':text_field(rec,ALIASES['requirements'])[:1200],
           'schedule':'以原公告為準','contract':'以原公告為準',
@@ -217,16 +259,35 @@ def run(now=None,disable_feed=False):
     previous_ids={j.get('id') for j in previous if isinstance(j,dict)}
     newly_added=sum(1 for j in feed_jobs if j['id'] not in previous_ids)
     ids={j['id'] for j in base}
-    for j in previous+feed_jobs:
-        if isinstance(j,dict) and j.get('id') and j['id'] not in ids:
-            base.append(j);ids.add(j['id'])
-    # Expired jobs are retained to preserve history and shown/hidden by the site using deadline.
-    # Critically, no personal application information exists in this public repository.
+    got_valid_feed=bool(diag.get('recordsRecognized',0))
+    fresh_ids={j['id'] for j in feed_jobs}
+    for j in previous:
+        if not isinstance(j,dict) or not j.get('id') or j['id'] in ids:
+            continue
+        if j['id'].startswith('dgpa-'):
+            if got_valid_feed:
+                # An item no longer in today's official feed is no longer
+                # presented as a currently available public vacancy.
+                continue
+            # If the official feed fails, keep only entries seen recently;
+            # older ones can misleadingly appear open forever.
+            last=j.get('lastSeen','')
+            if not last or last < (datetime.fromisoformat(today).date()-timedelta(days=1)).isoformat():
+                continue
+            j={**j,'status':'官方來源無法重新確認，請核實是否仍招募',
+               'verification':'官方來源本次不可用；資格、報名期限與最新狀態待確認'}
+        base.append(j);ids.add(j['id'])
+    for j in feed_jobs:
+        if j['id'] in ids:
+            continue
+        base.append(j);ids.add(j['id'])
+    # Curated jobs retain historical info; feed-only jobs absent from a valid
+    # current feed are not advertised. No personal application data is stored.
     merged={'updatedAt':curated.get('updatedAt','2026-12-22'),'jobs':base}
     if feed_jobs:
         merged['updatedAt']=today
     OUTPUT.write_text(json.dumps(merged,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    STATUS.write_text(json.dumps({'lastChecked':today,'feedStatus':feed_status,'newImported':newly_added, 'feedMatched':len(feed_jobs), 'totalJobs':len(base), 'diagnostics':diag, 'sampleFormats':sample_values, 'seenFieldNames':field_names, 'note':'\n'.join(notes)[:1100] or '未查核外部來源'},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    STATUS.write_text(json.dumps({'lastChecked':today,'feedStatus':feed_status,'newImported':newly_added, 'feedMatched':len(feed_jobs), 'provisionalUndated':diag.get('provisionalUndated',0), 'totalJobs':len(base), 'diagnostics':diag, 'sampleFormats':sample_values, 'seenFieldNames':field_names, 'note':'\n'.join(notes)[:1100] or '未查核外部來源'},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(feed_status, 'jobs:',len(base),'imported:',newly_added,'diagnostics:',diag)
 
 if __name__=='__main__':
