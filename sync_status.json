@@ -1,7 +1,7 @@
 {
-  "lastChecked": "尚未啟用",
-  "feedStatus": "尚未連接 GitHub 自動排程",
+  "lastChecked": "2026-12-22",
+  "feedStatus": "已取得官方資料，無可安全匯入項目",
   "newImported": 0,
   "totalJobs": 6,
-  "note": "目前使用已人工整理之職缺資料，公部門資料源尚待正式上線驗證。"
+  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1676, imported=0"
 }
