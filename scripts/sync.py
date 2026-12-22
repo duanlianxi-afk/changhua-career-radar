@@ -35,10 +35,10 @@ ALIASES = {
   'title': ['職稱','徵才職稱','職務名稱','職缺名稱','JOB_NAME','JOB_TITLE','TITLE','NAME'],
   'employer': ['徵才機關','機關名稱','用人機關','機關','ORG_NAME','AGENCY','AGENCY_NAME'],
   'location': ['工作地點','工作地址','工作區域','工作縣市','LOCATION','WORK_LOCATION','WORK_ADDRESS','WORK_PLACE','WORKPLACE','AREA'],
-  'deadline': ['有效期間','有效起迄日期','有效起迄日','徵才有效期間','公告期間','報名期間','報名期限','報名截止時間','報名截止日期','截止日期','截止日','報名截止日','應徵截止日','應徵截止日期','受理截止日','有效期限','有效迄日','截止時間','期限','END_DATE','ENDDATE','JOB_END','JOB_DATE','DATES','VALID_PERIOD','VALIDUNTIL','APPLYENDDATE'],
+  'deadline': ['DATE_TO','有效期間','有效起迄日期','有效起迄日','徵才有效期間','公告期間','報名期間','報名期限','報名截止時間','報名截止日期','截止日期','截止日','報名截止日','應徵截止日','應徵截止日期','受理截止日','有效期限','有效迄日','截止時間','期限','END_DATE','ENDDATE','JOB_END','JOB_DATE','DATES','VALID_PERIOD','VALIDUNTIL','APPLYENDDATE'],
   'requirements': ['資格條件','資格','應徵資格','REQUIREMENTS','JOB_QUALIFICATION'],
   'duties': ['工作項目','工作內容','職務內容','DUTIES','JOB_CONTENT'],
-  'url': ['網址','職缺網址','詳細網址','公告網址','URL','LINK','JOB_URL'],
+  'url': ['VIEW_URL','網址','職缺網址','詳細網址','公告網址','URL','LINK','JOB_URL'],
   'kind': ['人員區分','人員類別','任用類別','PERSONNEL_TYPE','CATEGORY'],
 }
 
@@ -57,6 +57,12 @@ def find_deadline_period(rec):
     DGPA deployments have used multiple field labels; prefer a known period or
     explicit deadline. Unknown fields do not silently become published dates.
     """
+    # The official DGPA XML uses DATE_FROM/DATE_TO in compact ROC format,
+    # e.g. DATE_TO=1151231. DATE_TO is validity end, not necessarily
+    # the last instant an agency accepts applications.
+    official_end = text_field(rec, ['DATE_TO'])
+    if official_end:
+        return official_end
     exact = text_field(rec, ALIASES['deadline'])
     if exact:
         return exact
@@ -142,7 +148,7 @@ def analyze_feed(raw, today=None):
     or employer-contact data in the public status file.
     """
     today = today or datetime.now(TZ).date()
-    counts={'recordsRecognized':0,'locationConfirmed':0,'deadlineParsed':0,
+    counts={'recordsRecognized':0,'locationConfirmed':0,'dateToPresent':0,'deadlineParsed':0,
             'openAtCheck':0,'excludedSpecialEd':0,'missingLocation':0,
             'missingOrInvalidDeadline':0,'expired':0,'duplicates':0,
             'provisionalUndated':0,'withConfirmedDeadline':0}
@@ -169,6 +175,8 @@ def analyze_feed(raw, today=None):
             counts['missingLocation']+=1
             continue
         counts['locationConfirmed']+=1
+        if text_field(rec,['DATE_TO']):
+            counts['dateToPresent']+=1
         until=normalize_date(period)
         if not until:
             counts['missingOrInvalidDeadline']+=1
@@ -202,10 +210,10 @@ def analyze_feed(raw, today=None):
           'salary':'依官方公告', 'published':'', 'deadline':until,
           'url':url, 'source':'行政院人事行政總處事求人開放資料',
           'lastSeen':today.isoformat(),
-          'status':('待核實：未取得截止日期' if not until else '開放資料收錄：資格待確認'),
-          'verification':('官方當日有效名單收錄，但截止日未核實；請至事求人查詢；非單筆公告連結'
-                          if not until else ('官方開放資料自動整理；資格尚待核實' if direct
-                          else '官方開放資料自動整理；非單筆公告連結，請至事求人搜尋職稱並核實資格')),
+          'status':('待核實：未取得公告有效迄日' if not until else '官方公告有效期內：實際收件截止時間及資格待核對'),
+          'verification':('官方當日資料收錄，但公告有效迄日未核實；請至事求人查詢；非單筆公告連結'
+                          if not until else ('公告有效迄日已解析，實際收件截止時間及資格待核實' if direct
+                          else '公告有效迄日已解析；非單筆公告連結，實際收件截止時間及資格請至事求人核實')),
           'summary':(('請到事求人以機關與職稱搜尋原始公告。' if not direct else '')+text_field(rec,ALIASES['duties']))[:400],
           'requirements':text_field(rec,ALIASES['requirements'])[:1200],
           'schedule':'以原公告為準','contract':'以原公告為準',
