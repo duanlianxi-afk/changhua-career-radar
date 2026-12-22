@@ -1,0 +1,43 @@
+
+name: 每日職缺雷達更新
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 台灣時間每日 09:27
+    - cron: '27 1 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-jobs
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 同步職缺資料
+        run: python scripts/sync.py
+
+      - name: 驗證 JSON
+        run: |
+          python -m json.tool jobs.json > /dev/null
+          python -m json.tool sync_status.json > /dev/null
+
+      - name: 儲存職缺資料並觸發部署
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add jobs.json sync_status.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: daily public jobs refresh"
+            git push
+          fi
