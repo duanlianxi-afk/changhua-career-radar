@@ -30,6 +30,37 @@ TZ = timezone(timedelta(hours=8))
 # Open Data schema does not guarantee a per-listing URL. Do not invent one.
 OFFICIAL_SEARCH = 'https://web3.dgpa.gov.tw/want03front/AP/WANTF00001.aspx'
 EXCLUDED = ('特教助理', '特殊教育學生助理', '特殊教育助理')
+# PUBLIC feed policy: only explicit non-civil-service contract / project positions.
+# A location/date match alone never establishes civil-service eligibility.
+# Unknown titles (e.g. 科員, 辦事員, 幹事, 職務代理人 alone) are omitted
+# pending human review, rather than published as usable vacancies.
+NON_CIVIL_TITLE = re.compile(
+    r'約[\s\u3000]*(?:聘|僱|雇|用)|聘僱人員|聘用人員|'
+    r'契約(?:進用|人員|僱用|雇用|聘用)|'
+    r'臨時(?:人員|約聘|約僱|約用|聘用|僱用|雇用|工)|'
+    r'(?:計畫|專案)(?:助理|約用|約聘|約僱|約雇)|'
+    r'短期(?:約聘|約僱|約用|聘用|僱用|雇用)'
+)
+# Do NOT exclude boilerplate such as 公務人員任用法第28條；many non-civil
+# servants are subject to it as well. Only reject explicit qualification demands.
+FORMAL_REQUIRED = re.compile(
+    r'(?<![不無])(?:需|須|應|限|具備|具有|具)[^。；\n]{0,24}'
+    r'(?:公務人員(?:考試及格|任用資格)|現職公務人員|銓敘(?:審定|任用)|'
+    r'(?:高|普)考(?:試)?及格|薦任(?:資格|職等)|委任(?:資格|職等))'
+)
+
+def eligible_non_civil_title(title, rec=None):
+    """Require positive evidence of contract status; unknowns do not publish."""
+    if not NON_CIVIL_TITLE.search(title or ''):
+        return False
+    if rec:
+        qualifications = ' '.join(filter(None, (
+            text_field(rec, ALIASES['requirements']),
+            text_field(rec, ['任用資格', '職缺資格', 'QUALIFICATION', 'QUALIFICATIONS'])
+        )))
+        if FORMAL_REQUIRED.search(qualifications):
+            return False
+    return True
 AREA = ('彰化縣', '彰化市', '彰化鄉', '彰化縣政府', '伸港鄉', '二水鄉', '二林鎮', '溪湖鎮', '員林市', '鹿港鎮', '和美鎮', '花壇鄉', '芬園鄉', '福興鄉', '秀水鄉', '埔鹽鄉', '埔心鄉', '大村鄉', '田中鎮', '社頭鄉', '永靖鄉', '田尾鄉', '埤頭鄉', '竹塘鄉', '芳苑鄉', '大城鄉', '北斗鎮', '線西鄉', '溪州鄉', '烏日區')
 ALIASES = {
   'title': ['職稱','徵才職稱','職務名稱','職缺名稱','JOB_NAME','JOB_TITLE','TITLE','NAME'],
@@ -151,7 +182,8 @@ def analyze_feed(raw, today=None):
     counts={'recordsRecognized':0,'locationConfirmed':0,'dateToPresent':0,'deadlineParsed':0,
             'openAtCheck':0,'excludedSpecialEd':0,'missingLocation':0,
             'missingOrInvalidDeadline':0,'expired':0,'duplicates':0,
-            'provisionalUndated':0,'withConfirmedDeadline':0}
+            'provisionalUndated':0,'withConfirmedDeadline':0,
+            'excludedFormalOrUnclear':0,'nonCivilServiceMatched':0}
     samples=[];fields={};jobs=[];seen=set()
     for rec in records_from_xml(raw):
         counts['recordsRecognized']+=1
@@ -175,6 +207,12 @@ def analyze_feed(raw, today=None):
             counts['missingLocation']+=1
             continue
         counts['locationConfirmed']+=1
+        # Employment type must be verified BEFORE any job is advertised.
+        # Official open data contains many regular civil-servant vacancies.
+        if not eligible_non_civil_title(title, rec):
+            counts['excludedFormalOrUnclear']+=1
+            continue
+        counts['nonCivilServiceMatched']+=1
         if text_field(rec,['DATE_TO']):
             counts['dateToPresent']+=1
         until=normalize_date(period)
@@ -273,6 +311,10 @@ def run(now=None,disable_feed=False):
         if not isinstance(j,dict) or not j.get('id') or j['id'] in ids:
             continue
         if j['id'].startswith('dgpa-'):
+            # Remove previously auto-imported civil-service or uncertain jobs,
+            # including during short feed outages. Curated listings are untouched.
+            if not eligible_non_civil_title(j.get('title','')):
+                continue
             if got_valid_feed:
                 # An item no longer in today's official feed is no longer
                 # presented as a currently available public vacancy.
