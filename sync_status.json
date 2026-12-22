@@ -4,5 +4,63 @@
   "newImported": 0,
   "feedMatched": 0,
   "totalJobs": 6,
-  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1676, imported=0"
+  "diagnostics": {
+    "recordsRecognized": 1676,
+    "locationConfirmed": 35,
+    "deadlineParsed": 0,
+    "openAtCheck": 0,
+    "excludedSpecialEd": 0,
+    "missingLocation": 1641,
+    "missingOrInvalidDeadline": 35,
+    "expired": 0,
+    "duplicates": 0
+  },
+  "sampleFormats": [
+    {
+      "locationText": "",
+      "addressHasChanghua": false,
+      "addressHasWuri": false,
+      "deadlineText": "",
+      "deadlineParsed": ""
+    },
+    {
+      "locationText": "",
+      "addressHasChanghua": false,
+      "addressHasWuri": false,
+      "deadlineText": "",
+      "deadlineParsed": ""
+    },
+    {
+      "locationText": "",
+      "addressHasChanghua": false,
+      "addressHasWuri": false,
+      "deadlineText": "",
+      "deadlineParsed": ""
+    }
+  ],
+  "seenFieldNames": [
+    "ORG_ID",
+    "ORG_NAME",
+    "PERSON_KIND",
+    "TITLE",
+    "SYSNAM",
+    "NUMBER_OF",
+    "GENDER_TYPE",
+    "WORK_PLACE_TYPE",
+    "DATE_FROM",
+    "DATE_TO",
+    "IS_HANDICAP",
+    "IS_ORIGINAL",
+    "IS_LOCAL_ORIGINAL",
+    "IS_TRANING",
+    "TYPE",
+    "VIEW_URL",
+    "Work_Type",
+    "IS_TRANSFER",
+    "WORK_ADDRESS",
+    "CONTACT_METHOD",
+    "WORK_QUALITY",
+    "WORK_ITEM"
+  ],
+  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1676, area=35, dated=0, matched=0"
 }
