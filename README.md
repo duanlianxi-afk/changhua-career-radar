@@ -31,3 +31,12 @@ python scripts/sync.py --offline
 ```
 
 資料來源：<https://data.gov.tw/dataset/7229>（事求人開放資料）；<https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax>；<https://vercel.com/docs/git/vercel-for-github>。
+
+
+## 2026-12-22 修正：官方資料 0 筆匯入
+
+先前程式規定每筆都要提供「單筆公告 HTTPS 連結」，但人事總處開放資料欄位未保證有這個欄位。修正版改為在地區、期限可判定的條件下，將職缺以「官方開放資料自動整理、待核實」列示。沒有單筆連結時使用**官方事求人搜尋首頁**（非單筆連結），用戶必須用機關、職稱搜尋核對，不代表已符合個人應徵資格。
+
+`sync_status.json` 新增 `feedMatched` 表示本次符合匯入條件的來源筆數；`newImported` 表示相對於前一次檔案真正新增的筆數；不再把每日重抓的職缺都算新職缺。無論來源暫時失敗與否，都保留舊紀錄供到期自動隱藏。
+
+更新方式：解壓縮本包、將 `scripts/sync.py`、`index.html`、`tests/test_sync.py`、`README.md` 更新到同一 GitHub 儲存庫，再到 Actions 執行「每日職缺雷達更新」測試。請勿將私人的投遞紀錄放入公開 repo。

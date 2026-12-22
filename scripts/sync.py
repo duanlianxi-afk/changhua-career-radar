@@ -27,6 +27,8 @@ FEED_URLS = [
     'https://web3.dgpa.gov.tw/WANT03FRONT/AP/WANTF00003.aspx?GETJOB=Y',
 ]
 TZ = timezone(timedelta(hours=8))
+# Open Data schema does not guarantee a per-listing URL. Do not invent one.
+OFFICIAL_SEARCH = 'https://web3.dgpa.gov.tw/want03front/AP/WANTF00001.aspx'
 EXCLUDED = ('特教助理', '特殊教育學生助理', '特殊教育助理')
 AREA = ('彰化縣', '彰化市', '彰化鄉', '彰化縣政府', '伸港鄉', '二水鄉', '二林鎮', '溪湖鎮', '員林市', '鹿港鎮', '和美鎮', '花壇鄉', '芬園鄉', '福興鄉', '秀水鄉', '埔鹽鄉', '埔心鄉', '大村鄉', '田中鎮', '社頭鄉', '永靖鄉', '田尾鄉', '埤頭鄉', '竹塘鄉', '芳苑鄉', '大城鄉', '北斗鎮', '線西鄉', '溪州鄉', '烏日區')
 ALIASES = {
@@ -87,7 +89,7 @@ def parse_feed(raw):
     for rec in records_from_xml(raw):
         title=text_field(rec,ALIASES['title'])
         employer=text_field(rec,ALIASES['employer'])
-        place=text_field(rec,ALIASES['location'])
+        place=text_field(rec,ALIASES['location']) or text_field(rec,['工作地址'])
         place_result=locate(place)
         if not place_result: continue
         if any(w in title for w in EXCLUDED): continue
@@ -95,10 +97,12 @@ def parse_feed(raw):
         if not until or until < date.today().isoformat(): continue
         url=text_field(rec,ALIASES['url'])
         p=urlparse(url)
-        # Only publish entries with an exact, safe-to-click individual announcement URL.
-        if p.scheme!='https' or not p.netloc: continue
-        if p.netloc.lower().endswith(('example.com','google.com')): continue
-        ident='dgpa-'+hashlib.sha256((employer+'|'+title+'|'+until+'|'+url).encode()).hexdigest()[:18]
+        # Source metadata lacks a guaranteed direct announcement URL. If missing,
+        # use the official *search page*, prominently mark this is not the listing.
+        has_direct_url=(p.scheme=='https' and bool(p.netloc) and
+                        not p.netloc.lower().endswith(('example.com','google.com')))
+        if not has_direct_url: url=OFFICIAL_SEARCH
+        ident='dgpa-'+hashlib.sha256((employer+'|'+title+'|'+until+'|'+place).encode()).hexdigest()[:18]
         if ident in seen: continue
         seen.add(ident)
         region,city=place_result
@@ -107,8 +111,8 @@ def parse_feed(raw):
           'city':city,'region':region,'sector':'公部門','category':'事求人／公部門',
           'salary':'依官方公告', 'published':'', 'deadline':until,
           'url':url, 'source':'行政院人事行政總處事求人開放資料',
-          'verification':'官方資料自動匯入，資格尚未人工核實',
-          'summary':text_field(rec,ALIASES['duties'])[:400],
+          'verification':('官方開放資料自動整理；資格尚待核實' if has_direct_url else '官方開放資料自動整理；非單筆公告連結，請至事求人搜尋職稱並核實資格'),
+          'summary':(('請到事求人以機關與職稱搜尋原始公告。' if not has_direct_url else '') + text_field(rec,ALIASES['duties']))[:400],
           'requirements':text_field(rec,ALIASES['requirements'])[:1200],
           'schedule':'以原公告為準', 'contract':'以原公告為準',
         }
@@ -147,17 +151,27 @@ def run(now=None,disable_feed=False):
                 break
             except Exception as e:
                 notes.append(f'{link}: {type(e).__name__} {str(e)[:180]}')
+    # Preserve records from prior automated runs even if the feed later fails.
+    previous=[]
+    if OUTPUT.exists():
+        try:
+            previous=json.loads(OUTPUT.read_text(encoding='utf-8')).get('jobs',[])
+            if not isinstance(previous,list): previous=[]
+        except (OSError,ValueError,TypeError): previous=[]
+    previous_ids={j.get('id') for j in previous if isinstance(j,dict)}
+    newly_added=sum(1 for j in feed_jobs if j['id'] not in previous_ids)
     ids={j['id'] for j in base}
-    for j in feed_jobs:
-        if j['id'] not in ids: base.append(j);ids.add(j['id'])
+    for j in previous+feed_jobs:
+        if isinstance(j,dict) and j.get('id') and j['id'] not in ids:
+            base.append(j);ids.add(j['id'])
     # Expired jobs are retained to preserve history and shown/hidden by the site using deadline.
     # Critically, no personal application information exists in this public repository.
     merged={'updatedAt':curated.get('updatedAt','2026-12-22'),'jobs':base}
     if feed_jobs:
         merged['updatedAt']=today
     OUTPUT.write_text(json.dumps(merged,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    STATUS.write_text(json.dumps({'lastChecked':today,'feedStatus':feed_status,'newImported':len(feed_jobs), 'totalJobs':len(base), 'note':'\n'.join(notes)[:1100] or '未查核外部來源'},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    print(feed_status, 'jobs:',len(base),'imported:',len(feed_jobs))
+    STATUS.write_text(json.dumps({'lastChecked':today,'feedStatus':feed_status,'newImported':newly_added, 'feedMatched':len(feed_jobs), 'totalJobs':len(base), 'note':'\n'.join(notes)[:1100] or '未查核外部來源'},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(feed_status, 'jobs:',len(base),'imported:',newly_added)
 
 if __name__=='__main__':
     run(disable_feed='--offline' in sys.argv)
