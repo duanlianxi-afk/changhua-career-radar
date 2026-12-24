@@ -1,24 +1,24 @@
 {
-  "lastChecked": "2026-12-23",
+  "lastChecked": "2026-12-24",
   "feedStatus": "已取得官方開放資料",
-  "newImported": 0,
+  "newImported": 1,
   "feedMatched": 9,
   "provisionalUndated": 0,
   "totalJobs": 15,
   "diagnostics": {
-    "recordsRecognized": 1740,
-    "locationConfirmed": 31,
+    "recordsRecognized": 1788,
+    "locationConfirmed": 30,
     "dateToPresent": 9,
     "deadlineParsed": 9,
     "openAtCheck": 9,
     "excludedSpecialEd": 0,
-    "missingLocation": 1709,
+    "missingLocation": 1758,
     "missingOrInvalidDeadline": 0,
     "expired": 0,
     "duplicates": 0,
     "provisionalUndated": 0,
     "withConfirmedDeadline": 9,
-    "excludedFormalOrUnclear": 22,
+    "excludedFormalOrUnclear": 21,
     "nonCivilServiceMatched": 9
   },
   "sampleFormats": [
@@ -63,10 +63,10 @@
     "VIEW_URL",
     "Work_Type",
     "IS_TRANSFER",
-    "WORK_ADDRESS",
     "CONTACT_METHOD",
+    "WORK_ADDRESS",
     "WORK_QUALITY",
     "WORK_ITEM"
   ],
-  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1740, area=31, dated=9, matched=9"
+  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1788, area=30, dated=9, matched=9"
 }
