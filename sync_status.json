@@ -1,72 +1,12 @@
 {
-  "lastChecked": "2026-12-28",
-  "feedStatus": "已取得官方開放資料",
+  "lastChecked": "2026-12-29",
+  "feedStatus": "官方來源暫時無法匯入",
   "newImported": 0,
-  "feedMatched": 7,
+  "feedMatched": 0,
   "provisionalUndated": 0,
   "totalJobs": 13,
-  "diagnostics": {
-    "recordsRecognized": 1800,
-    "locationConfirmed": 36,
-    "dateToPresent": 12,
-    "deadlineParsed": 12,
-    "openAtCheck": 12,
-    "excludedSpecialEd": 0,
-    "missingLocation": 1764,
-    "missingOrInvalidDeadline": 0,
-    "expired": 0,
-    "duplicates": 5,
-    "provisionalUndated": 0,
-    "withConfirmedDeadline": 12,
-    "excludedFormalOrUnclear": 24,
-    "nonCivilServiceMatched": 12
-  },
-  "sampleFormats": [
-    {
-      "locationText": "",
-      "addressHasChanghua": false,
-      "addressHasWuri": false,
-      "deadlineText": "1151231",
-      "deadlineParsed": "2026-12-31"
-    },
-    {
-      "locationText": "",
-      "addressHasChanghua": false,
-      "addressHasWuri": false,
-      "deadlineText": "9991231",
-      "deadlineParsed": "2910-12-31"
-    },
-    {
-      "locationText": "",
-      "addressHasChanghua": false,
-      "addressHasWuri": false,
-      "deadlineText": "9991231",
-      "deadlineParsed": "2910-12-31"
-    }
-  ],
-  "seenFieldNames": [
-    "ORG_ID",
-    "ORG_NAME",
-    "PERSON_KIND",
-    "TITLE",
-    "SYSNAM",
-    "NUMBER_OF",
-    "GENDER_TYPE",
-    "WORK_PLACE_TYPE",
-    "DATE_FROM",
-    "DATE_TO",
-    "IS_HANDICAP",
-    "IS_ORIGINAL",
-    "IS_LOCAL_ORIGINAL",
-    "IS_TRANING",
-    "TYPE",
-    "VIEW_URL",
-    "Work_Type",
-    "IS_TRANSFER",
-    "CONTACT_METHOD",
-    "WORK_ADDRESS",
-    "WORK_QUALITY",
-    "WORK_ITEM"
-  ],
-  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1800, area=36, dated=12, matched=7"
+  "diagnostics": {},
+  "sampleFormats": [],
+  "seenFieldNames": [],
+  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: TimeoutError The read operation timed out\nhttps://web3.dgpa.gov.tw/WANT03FRONT/AP/WANTF00003.aspx?GETJOB=Y: URLError <urlopen error [Errno 101] Network is unreachable>"
 }
