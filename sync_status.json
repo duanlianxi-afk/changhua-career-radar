@@ -1,12 +1,72 @@
 {
-  "lastChecked": "2026-12-29",
-  "feedStatus": "官方來源暫時無法匯入",
-  "newImported": 0,
-  "feedMatched": 0,
+  "lastChecked": "2026-12-30",
+  "feedStatus": "已取得官方開放資料",
+  "newImported": 3,
+  "feedMatched": 10,
   "provisionalUndated": 0,
-  "totalJobs": 13,
-  "diagnostics": {},
-  "sampleFormats": [],
-  "seenFieldNames": [],
-  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: TimeoutError The read operation timed out\nhttps://web3.dgpa.gov.tw/WANT03FRONT/AP/WANTF00003.aspx?GETJOB=Y: URLError <urlopen error [Errno 101] Network is unreachable>"
+  "totalJobs": 16,
+  "diagnostics": {
+    "recordsRecognized": 2046,
+    "locationConfirmed": 50,
+    "dateToPresent": 15,
+    "deadlineParsed": 15,
+    "openAtCheck": 15,
+    "excludedSpecialEd": 0,
+    "missingLocation": 1996,
+    "missingOrInvalidDeadline": 0,
+    "expired": 0,
+    "duplicates": 5,
+    "provisionalUndated": 0,
+    "withConfirmedDeadline": 15,
+    "excludedFormalOrUnclear": 35,
+    "nonCivilServiceMatched": 15
+  },
+  "sampleFormats": [
+    {
+      "locationText": "",
+      "addressHasChanghua": false,
+      "addressHasWuri": false,
+      "deadlineText": "1151231",
+      "deadlineParsed": "2026-12-31"
+    },
+    {
+      "locationText": "",
+      "addressHasChanghua": false,
+      "addressHasWuri": false,
+      "deadlineText": "9991231",
+      "deadlineParsed": "2910-12-31"
+    },
+    {
+      "locationText": "",
+      "addressHasChanghua": false,
+      "addressHasWuri": false,
+      "deadlineText": "9991231",
+      "deadlineParsed": "2910-12-31"
+    }
+  ],
+  "seenFieldNames": [
+    "ORG_ID",
+    "ORG_NAME",
+    "PERSON_KIND",
+    "TITLE",
+    "SYSNAM",
+    "NUMBER_OF",
+    "GENDER_TYPE",
+    "WORK_PLACE_TYPE",
+    "DATE_FROM",
+    "DATE_TO",
+    "IS_HANDICAP",
+    "IS_ORIGINAL",
+    "IS_LOCAL_ORIGINAL",
+    "IS_TRANING",
+    "TYPE",
+    "VIEW_URL",
+    "Work_Type",
+    "IS_TRANSFER",
+    "CONTACT_METHOD",
+    "WORK_ADDRESS",
+    "WORK_QUALITY",
+    "WORK_ITEM"
+  ],
+  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=2046, area=50, dated=15, matched=10"
 }
