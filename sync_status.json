@@ -1,38 +1,31 @@
 {
-  "lastChecked": "2026-12-31",
+  "lastChecked": "2027-01-01",
   "feedStatus": "已取得官方開放資料",
-  "newImported": 3,
-  "feedMatched": 12,
+  "newImported": 1,
+  "feedMatched": 9,
   "provisionalUndated": 0,
-  "totalJobs": 18,
+  "totalJobs": 15,
   "diagnostics": {
-    "recordsRecognized": 2151,
-    "locationConfirmed": 54,
-    "dateToPresent": 17,
-    "deadlineParsed": 17,
-    "openAtCheck": 17,
+    "recordsRecognized": 1976,
+    "locationConfirmed": 40,
+    "dateToPresent": 14,
+    "deadlineParsed": 14,
+    "openAtCheck": 14,
     "excludedSpecialEd": 0,
-    "missingLocation": 2097,
+    "missingLocation": 1936,
     "missingOrInvalidDeadline": 0,
     "expired": 0,
     "duplicates": 5,
     "provisionalUndated": 0,
-    "withConfirmedDeadline": 17,
-    "excludedFormalOrUnclear": 37,
-    "nonCivilServiceMatched": 17
+    "withConfirmedDeadline": 14,
+    "excludedFormalOrUnclear": 26,
+    "nonCivilServiceMatched": 14
   },
   "sampleFormats": [
     {
       "locationText": "",
       "addressHasChanghua": false,
       "addressHasWuri": false,
-      "deadlineText": "1151231",
-      "deadlineParsed": "2026-12-31"
-    },
-    {
-      "locationText": "",
-      "addressHasChanghua": false,
-      "addressHasWuri": false,
       "deadlineText": "9991231",
       "deadlineParsed": "2910-12-31"
     },
@@ -42,6 +35,13 @@
       "addressHasWuri": false,
       "deadlineText": "9991231",
       "deadlineParsed": "2910-12-31"
+    },
+    {
+      "locationText": "",
+      "addressHasChanghua": false,
+      "addressHasWuri": false,
+      "deadlineText": "1160630",
+      "deadlineParsed": "2027-06-30"
     }
   ],
   "seenFieldNames": [
@@ -68,5 +68,5 @@
     "WORK_QUALITY",
     "WORK_ITEM"
   ],
-  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=2151, area=54, dated=17, matched=12"
+  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1976, area=40, dated=14, matched=9"
 }
