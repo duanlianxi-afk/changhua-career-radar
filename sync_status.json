@@ -1,18 +1,18 @@
 {
-  "lastChecked": "2027-01-01",
+  "lastChecked": "2027-01-02",
   "feedStatus": "已取得官方開放資料",
-  "newImported": 1,
+  "newImported": 0,
   "feedMatched": 9,
   "provisionalUndated": 0,
   "totalJobs": 15,
   "diagnostics": {
-    "recordsRecognized": 1976,
+    "recordsRecognized": 1964,
     "locationConfirmed": 40,
     "dateToPresent": 14,
     "deadlineParsed": 14,
     "openAtCheck": 14,
     "excludedSpecialEd": 0,
-    "missingLocation": 1936,
+    "missingLocation": 1924,
     "missingOrInvalidDeadline": 0,
     "expired": 0,
     "duplicates": 5,
@@ -65,8 +65,8 @@
     "IS_TRANSFER",
     "CONTACT_METHOD",
     "WORK_ADDRESS",
-    "WORK_QUALITY",
-    "WORK_ITEM"
+    "WORK_ITEM",
+    "WORK_QUALITY"
   ],
-  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1976, area=40, dated=14, matched=9"
+  "note": "https://www.dgpa.gov.tw/op/want/wantjob_today.xml: records=1964, area=40, dated=14, matched=9"
 }
